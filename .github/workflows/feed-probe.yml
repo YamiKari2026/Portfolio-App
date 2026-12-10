@@ -1,0 +1,14 @@
+# Dry run of the price feed on PRs that touch feed/**: prints which source answered per ticker. Commits nothing.
+name: feed-probe
+on:
+  pull_request:
+    paths: ['feed/**', '.github/workflows/feed-probe.yml']
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node feed/build-feed.mjs /tmp/prices.json; echo "exit=$?"; node -e "const p=JSON.parse(require('fs').readFileSync('/tmp/prices.json','utf8')).prices;const c={};for(const v of Object.values(p))c[v.source]=(c[v.source]||0)+1;console.log(c);console.log(p['US:SPMO'],p['US:SCHD'])"

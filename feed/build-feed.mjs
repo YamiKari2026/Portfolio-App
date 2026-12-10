@@ -1,5 +1,6 @@
 // Builds public/prices.json: a static, shared price file. Holds NO user data.
-// Fallback chain per ticker: phisix (PSE) -> Yahoo chart (PSE as .PS, and international) -> keep last good value (asOf not advanced, so the app flags it stale).
+// Fallback chain per ticker: phisix (PSE) -> Yahoo chart query1 -> Yahoo query2 -> Stooq (US/intl only) -> keep last good value (asOf not advanced, so the app flags it stale).
+// Each price carries its own `source` and `asOf`. Manual price override lives in the app and always wins.
 // Run on a schedule (see .github/workflows/feed.yml). Exits non-zero if nothing fresh was fetched, so the scheduler alerts you.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
@@ -24,11 +25,22 @@ export function parseYahoo(j, key, source = 'yahoo') {
   const t = m.regularMarketTime ? new Date(m.regularMarketTime * 1000).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
   return { [key]: { price: m.regularMarketPrice, ...(m.chartPreviousClose > 0 ? { prevClose: m.chartPreviousClose } : {}), asOf: t, source, currency: m.currency } };
 }
-const get = async (url, ms = 15000) => {
-  const r = await fetch(url, { headers: { 'user-agent': 'portfolio-app-feed/0.1' }, signal: AbortSignal.timeout(ms) });
+export function parseStooq(csv, key) {
+  const rows = String(csv ?? '').trim().split(/\r?\n/);
+  if (rows.length < 2) return {};
+  const h = rows[0].toLowerCase().split(','), c = rows[1].split(',');
+  const close = parseFloat(c[h.indexOf('close')]), date = c[h.indexOf('date')];
+  if (!(close > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) return {};
+  return { [key]: { price: close, asOf: date, source: 'stooq', currency: 'USD' } };
+}
+const UA = { 'user-agent': 'Mozilla/5.0 (compatible; portfolio-app-feed/0.1)' };
+const fetchT = async (url, ms = 15000) => {
+  const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new Error(`${url} -> ${r.status}`);
-  return r.json();
+  return r;
 };
+const get = async (url, ms) => (await fetchT(url, ms)).json();
+const getText = async (url, ms) => (await fetchT(url, ms)).text();
 
 export async function build(prev = {}) {
   const fresh = {}; const log = [];
@@ -38,9 +50,18 @@ export async function build(prev = {}) {
     ...(cfg.pse ?? []).map(t => [`PSE:${t}`, `${t}.PS`]),
     ...(cfg.international ?? []).map(t => [`US:${t}`, t]),
   ].filter(([k]) => !fresh[k]);
+  const yq = (host, sym) => get(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=5d`);
   for (const [key, sym] of want) {
-    try { Object.assign(fresh, parseYahoo(await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=5d`), key)); }
-    catch (e) { log.push(`yahoo ${sym} failed: ${e.message}`); }
+    const isUS = key.startsWith('US:');
+    const chain = [
+      ['yahoo', async () => parseYahoo(await yq('query1', sym), key)],
+      ['yahoo2', async () => parseYahoo(await yq('query2', sym), key, 'yahoo')],
+      ...(isUS ? [['stooq', async () => parseStooq(await getText(`https://stooq.com/q/l/?s=${encodeURIComponent(sym.toLowerCase())}.us&f=sd2t2ohlcv&h&e=csv`), key)]] : []),
+    ];
+    for (const [name, fn] of chain) {
+      try { const r = await fn(); if (r[key]) { Object.assign(fresh, r); log.push(`${sym}: ${name} ok ${r[key].price} (${r[key].asOf})`); break; } log.push(`${sym}: ${name} empty`); }
+      catch (e) { log.push(`${sym}: ${name} failed: ${e.message}`); }
+    }
   }
   // keep last good for anything we could not refresh (asOf unchanged => stale flag in the app)
   const prices = { ...prev };

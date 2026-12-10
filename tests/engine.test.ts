@@ -115,7 +115,7 @@ describe('backup', () => {
   });
 });
 
-import { parsePhisix, parseYahoo } from '../feed/build-feed.mjs';
+import { parsePhisix, parseYahoo, parseStooq } from '../feed/build-feed.mjs';
 describe('feed parsers (mock payloads; live sources not reachable from the build sandbox)', () => {
   it('phisix', () => {
     const r = parsePhisix({ as_of: '2026-12-10T15:00:00+08:00', stocks: [{ name: 'X', price: { currency: 'PHP', amount: 110 }, percent_change: 10, volume: 1, symbol: 'XYZ' }, { symbol: 'BAD', price: { amount: 0 } }] });
@@ -124,5 +124,13 @@ describe('feed parsers (mock payloads; live sources not reachable from the build
   it('yahoo', () => {
     const r = parseYahoo({ chart: { result: [{ meta: { regularMarketPrice: 250, chartPreviousClose: 248, regularMarketTime: 1765324800, currency: 'USD' } }] } }, 'US:AAPL');
     expect(r['US:AAPL'].price).toBe(250); expect(r['US:AAPL'].currency).toBe('USD'); expect(parseYahoo({}, 'US:Z')).toEqual({});
+  });
+});
+
+describe('stooq fallback parser', () => {
+  it('parses a quote row and rejects N/D', () => {
+    const ok = parseStooq('Symbol,Date,Time,Open,High,Low,Close,Volume\nSPMO.US,2026-12-09,22:00:12,1,2,1,98.5,100', 'US:SPMO');
+    expect(ok['US:SPMO']).toMatchObject({ price: 98.5, asOf: '2026-12-09', source: 'stooq' });
+    expect(parseStooq('Symbol,Date,Time,Open,High,Low,Close,Volume\nX.US,N/D,N/D,N/D,N/D,N/D,N/D,N/D', 'US:X')).toEqual({});
   });
 });

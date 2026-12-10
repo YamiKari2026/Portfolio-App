@@ -1,0 +1,5 @@
+{
+  "_comment": "phisix returns all PSE tickers. 'pse' lists tickers to retry via Yahoo (.PS) if phisix misses them. 'international' tickers are fetched from Yahoo and keyed US:<ticker>. Users can only get auto-prices for tickers listed here; anything else uses manual price.",
+  "pse": ["ICT", "BDO", "BPI", "MBT", "SM", "ALI", "AC", "JFC", "TEL", "GLO", "MER", "URC", "MREIT", "AREIT", "MWC", "AP", "GTCAP", "OGP", "SGP", "COSCO", "CNPF", "RFM", "FB", "DMC"],
+  "international": ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "TSLA", "META", "VOO", "SPY", "QQQ", "VTI", "SCHD", "JEPI", "BRK-B"]
+}

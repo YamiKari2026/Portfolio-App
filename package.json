@@ -1,0 +1,21 @@
+{
+  "name": "portfolio-app",
+  "version": "0.1.0-beta",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "feed": "node feed/build-feed.mjs",
+    "import-sheet": "node tools/sheet-to-backup.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "fake-indexeddb": "^6.0.0",
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0",
+    "vitest": "^2.1.0"
+  }
+}

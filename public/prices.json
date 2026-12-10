@@ -1,0 +1,5 @@
+{"updated":"2026-12-10T08:30:00Z","notes":"DEMO DATA for the preview. Not real quotes. Replace by running the feed builder.","prices":{
+"PSE:ICT":{"price":816.5,"prevClose":810,"asOf":"2026-12-10","source":"demo","currency":"PHP"},
+"PSE:BPI":{"price":118,"prevClose":119,"asOf":"2026-12-10","source":"demo","currency":"PHP"},
+"PSE:MBT":{"price":66.2,"prevClose":65.9,"asOf":"2026-12-10","source":"demo","currency":"PHP"},
+"US:AAPL":{"price":250,"prevClose":248,"asOf":"2026-12-09","source":"demo","currency":"USD"}}}
